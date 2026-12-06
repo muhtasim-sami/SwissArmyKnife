@@ -69,8 +69,8 @@ namespace SwissArmyKnife
                 DatabaseQueries.UpdateLastLogin(user.UserId);
                 DatabaseQueries.LogAudit(user.UserId, "LOGIN_SUCCESS", "User", user.UserId.ToString(), $"User {username} logged in successfully");
 
-                OpenRoleBasedDashboard(user.Role, username, user.UserId);
                 this.Hide();
+                OpenRoleBasedDashboard(user.Role, username, user.UserId);
             }
             else if (user != null && !user.IsActive)
             {
@@ -119,6 +119,7 @@ namespace SwissArmyKnife
                     break;
             }
 
+            
             dashboard.FormClosed += (s, args) =>
             {
                 this.Show();
@@ -127,8 +128,16 @@ namespace SwissArmyKnife
                 this.lblError.Visible = false;
                 SetControlsEnabled(true);
             };
+            
                 
             dashboard.Show();
+            /*
+            this.Show();
+            this.txtUsername.Text = "";
+            this.txtPassword.Text = "";
+            this.lblError.Visible = false;
+            SetControlsEnabled(true);
+            */
         }
 
         private void ShowError(string message)

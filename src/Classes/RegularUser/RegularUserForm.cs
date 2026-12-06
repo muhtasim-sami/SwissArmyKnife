@@ -227,7 +227,7 @@ namespace SwissArmyKnife
             {
                 DatabaseQueries.LogAudit(currentUserId, "APPLICATION_EXIT", "User", currentUserId.ToString(), $"User {currentUsername} exited application");
 
-                Application.Exit();
+                Close();
             }
         }
     }

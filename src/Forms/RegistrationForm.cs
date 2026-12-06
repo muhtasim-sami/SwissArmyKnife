@@ -262,7 +262,10 @@ namespace SwissArmyKnife
             {
                 MessageBox.Show($"Registration successful!\n\nUsername: {username}\n\nYou can now login with your credentials.",
                     "Registration Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                this.Close();
+                Hide();
+                LoginForm loginForm = new LoginForm();
+                loginForm.ShowDialog();
+                Close();
             }
             else
             {

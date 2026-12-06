@@ -1,5 +1,7 @@
 
 
+using Microsoft.VisualBasic.Logging;
+
 namespace SwissArmyKnife
 {
     public partial class HomepageForm : Form
@@ -18,7 +20,8 @@ namespace SwissArmyKnife
             LoginForm login = new LoginForm();
             login.ShowDialog();
 
-            Show();
+            login.FormClosed += (s, args) => { this.Show(); };
+            //Show();
 
         }
 
@@ -43,7 +46,10 @@ namespace SwissArmyKnife
             ViewerForm viewerForm = new ViewerForm();
             viewerForm.ShowDialog();
 
-            Show();
+            viewerForm.FormClosed += (s, args) =>
+            {
+                this.Show();
+            };
         }
 
         private void RegisterButton_Click(object sender, EventArgs e)
@@ -52,7 +58,11 @@ namespace SwissArmyKnife
 
             RegistrationForm registerForm = new RegistrationForm();
             registerForm.ShowDialog();
-            Show();
+
+            registerForm.FormClosed += (s, args) =>
+            {
+                this.Show();
+            };
         }
     }
 }

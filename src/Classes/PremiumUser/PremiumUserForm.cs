@@ -134,7 +134,8 @@ namespace SwissArmyKnife
 
             if (result == DialogResult.Yes)
             {
-                Application.Exit();
+                //Application.Exit();
+                Close();
             }
         }
     }

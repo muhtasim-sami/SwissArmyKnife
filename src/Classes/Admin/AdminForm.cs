@@ -10,9 +10,9 @@ namespace SwissArmyKnife
     public partial class AdminForm : Form
     {
         
-        private string currentUsername;
-        private int currentUserId;
-        private List<DatabaseQueries.UserManagementInfo> allUsers;
+        private string currentUsername = "";
+        private int currentUserId = 0;
+        private List<DatabaseQueries.UserManagementInfo> allUsers = null;
 
         public AdminForm()
         {
@@ -429,7 +429,8 @@ namespace SwissArmyKnife
             {
                 DatabaseQueries.LogAudit(currentUserId, "APPLICATION_EXIT", "Admin", currentUserId.ToString(),
                     $"Admin {currentUsername} exited application");
-                Application.Exit();
+                //Application.Exit();
+                this.Close();
             }
         }
 

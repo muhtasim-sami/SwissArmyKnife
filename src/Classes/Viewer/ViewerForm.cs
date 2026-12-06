@@ -7,20 +7,18 @@ namespace SwissArmyKnife
 {
     public partial class ViewerForm : Form
     {
-        private string currentUsername;
-        private int currentUserId;
 
         public ViewerForm()
         {
             InitializeComponent();
         }
 
+        /*
         public ViewerForm(string username, int userId) : this()
         {
             currentUsername = username;
             currentUserId = userId;
-        }
-
+        */
         private void WireEvents()
         {
             
@@ -28,7 +26,7 @@ namespace SwissArmyKnife
 
         private void ViewerForm_Load(object sender, EventArgs e)
         {
-            lblWelcome.Text = $"Welcome, {currentUsername}";
+            lblWelcome.Text = "Welcome";
             LoadAssignedReports();
         }
 

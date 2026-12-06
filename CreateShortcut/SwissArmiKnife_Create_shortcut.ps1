@@ -8,7 +8,7 @@ $TargetFolderPath = "$PSScriptRoot\..\bin\Debug\net8.0-windows\SwissArmyKnife.ex
 # $shortcut.save()
 
 # Define the shortcut file path and name (must end in .lnk)
-$ShortcutPath = Join-Path -Path $dest -ChildPath "SwissArmyKnife.lnk"
+$ShortcutPath = Join-Path -Path $dest -ChildPath "Swiss Army Knife.lnk"
 
 
 # Ensure the target folder exists before creating a shortcut
