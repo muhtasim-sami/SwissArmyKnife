@@ -101,6 +101,14 @@
       <Pack>True</Pack>
       <PackagePath>\</PackagePath>
     </None>
+    <None Include="tools\nmap\**\*.*"
+      CopyToOutputDirectory="PreserveNewest"
+      Link="tools\nmap\%(RecursiveDir)%(Filename)%(Extension)" />
+
+    <None Include="tools\mitmproxy\**\*.*"
+      CopyToOutputDirectory="PreserveNewest"
+      Link="tools\mitmproxy\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
+
