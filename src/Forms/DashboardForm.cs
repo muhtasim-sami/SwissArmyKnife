@@ -1,3 +1,5 @@
+using SwissArmyKnife.NetworkScanning;
+using SwissArmyKnife.WebPentest;
 
 namespace SwissArmyKnife
 {

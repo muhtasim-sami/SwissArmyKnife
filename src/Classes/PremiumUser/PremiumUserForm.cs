@@ -1,6 +1,9 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Windows.Forms;
+using SwissArmyKnife.Tools;
+using SwissArmyKnife.NetworkScanning;
+using SwissArmyKnife.WebPentest;
 
 using DatabaseQueries = Database.DatabaseQueries;
 
@@ -50,9 +53,9 @@ namespace SwissArmyKnife
             {
                 int trend = scansThisMonth - scansLastMonth;
                 if (trend > 0)
-                    lblThisMonth.Text += $" (↑ +{trend})";
+                    lblThisMonth.Text += $" (? +{trend})";
                 else if (trend < 0)
-                    lblThisMonth.Text += $" (↓ {trend})";
+                    lblThisMonth.Text += $" (? {trend})";
             }
 
         }

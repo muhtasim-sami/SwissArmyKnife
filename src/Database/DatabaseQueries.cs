@@ -5,6 +5,8 @@ using Microsoft.Data.SqlClient;
 using System.Security.Cryptography;
 using System.Text;
 using System.Collections.Generic;
+using SwissArmyKnife.NetworkScanning;
+using SwissArmyKnife.WebPentest;
 
 namespace Database
 {

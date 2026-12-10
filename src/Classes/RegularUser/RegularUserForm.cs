@@ -1,6 +1,9 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Windows.Forms;
+using SwissArmyKnife.Tools;
+using SwissArmyKnife.NetworkScanning;
+using SwissArmyKnife.WebPentest;
 
 using DatabaseQueries = Database.DatabaseQueries;
 
@@ -120,13 +123,13 @@ namespace SwissArmyKnife
         {
             DialogResult result = MessageBox.Show(
                 "Upgrade to Premium User to get:\n\n" +
-                "✓ Unlimited scans\n" +
-                "✓ Unlimited hosts per scan\n" +
-                "✓ Full port scanning (1-65535)\n" +
-                "✓ CSV and PDF export\n" +
-                "✓ Save scan configurations\n" +
-                "✓ Schedule recurring scans\n" +
-                "✓ Compare scan results\n\n" +
+                "? Unlimited scans\n" +
+                "? Unlimited hosts per scan\n" +
+                "? Full port scanning (1-65535)\n" +
+                "? CSV and PDF export\n" +
+                "? Save scan configurations\n" +
+                "? Schedule recurring scans\n" +
+                "? Compare scan results\n\n" +
                 "Select an option:",
                 "Upgrade to Premium",
                 MessageBoxButtons.YesNoCancel,

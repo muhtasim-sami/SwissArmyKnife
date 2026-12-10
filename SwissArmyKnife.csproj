@@ -69,19 +69,22 @@
     <Compile Update="src\Forms\RegistrationForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Update="src\PenTestToolkit\NetworkScanning\SSHScannerForm.cs">
+     <Compile Update="src\PenTestToolkit\NetwrokScanning\NetwrokScannerForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Update="src\PenTestToolkit\NetworkScanning\NetworkScannerForm.cs">
+    <Compile Update="src\PenTestToolkit\WebPentest\WebSecurityAuditForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Update="src\PenTestToolkit\NetworkScanning\NetworkScannerForm.cs">
-      <SubType>Form</SubType>
+   <Compile Update="src\PenTestToolkit\NetwrokScanning\NetwrokScanning.cs">
     </Compile>
-    <Compile Update="src\PenTestToolkit\NetworkScanning\SSHScannerForm.cs">
-      <SubType>Form</SubType>
+    <Compile Update="src\PenTestToolkit\Tools\MitmproxyRunner.cs">
     </Compile>
-    <Compile Update="src\PenTestToolkit\WebPentest\WebSecurityAuditForm.cs" />
+    <Compile Update="src\PenTestToolkit\Tools\NmapRunner.cs">
+    </Compile>
+    <Compile Update="src\PenTestToolkit\Tools\NmapXmlParser.cs">
+    </Compile>
+    <Compile Update="src\PenTestToolkit\Tools\ToolLocator.cs">
+    </Compile>
   </ItemGroup>
 
   <ItemGroup>
