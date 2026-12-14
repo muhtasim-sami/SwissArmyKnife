@@ -1062,6 +1062,111 @@ namespace Database
 
         #endregion
 
+        #region Tool Config
+
+        public static class ToolConfigKeys
+        {
+            public const string NmapPath            = "NmapPath";
+            public const string MitmDumpPath        = "MitmDumpPath";
+            public const string DefaultNmapArgs     = "DefaultNmapArgs";
+            public const string DefaultScriptTimeout = "DefaultScriptTimeout";
+            public const string ShowRawOutput       = "ShowRawOutput";
+        }
+
+        /// <summary>Returns the effective value for a key: user override else global else null.</summary>
+        public static string? GetToolConfig(int userId, string key)
+        {
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(@"
+                SELECT TOP 1 ConfigValue
+                FROM dbo.ToolConfigs
+                WHERE ConfigKey = @k
+                  AND (UserId = @uid OR UserId IS NULL)
+                ORDER BY CASE WHEN UserId = @uid THEN 0 ELSE 1 END", conn);
+            cmd.Parameters.AddWithValue("@k", key);
+            cmd.Parameters.AddWithValue("@uid", userId);
+            conn.Open();
+            var v = cmd.ExecuteScalar();
+            return v == null || v == DBNull.Value ? null : (string)v;
+        }
+
+        /// <summary>Returns the value with no user context — for global-only lookups.</summary>
+        public static string? GetGlobalToolConfig(string key)
+        {
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(
+                "SELECT TOP 1 ConfigValue FROM dbo.ToolConfigs WHERE ConfigKey = @k AND UserId IS NULL", conn);
+            cmd.Parameters.AddWithValue("@k", key);
+            conn.Open();
+            var v = cmd.ExecuteScalar();
+            return v == null || v == DBNull.Value ? null : (string)v;
+        }
+
+        /// <summary>Insert or update the user's row for the given key.</summary>
+        public static bool SetToolConfig(int userId, string key, string? value)
+        {
+            using var conn = GetConnection();
+            conn.Open();
+            using var tx = conn.BeginTransaction();
+
+            try
+            {
+                // Try update first.
+                using (var upd = new SqlCommand(@"
+                    UPDATE dbo.ToolConfigs
+                    SET ConfigValue = @v, UpdatedAt = SYSUTCDATETIME()
+                    WHERE UserId = @uid AND ConfigKey = @k", conn, tx))
+                {
+                    upd.Parameters.AddWithValue("@v", (object?)value ?? DBNull.Value);
+                    upd.Parameters.AddWithValue("@uid", userId);
+                    upd.Parameters.AddWithValue("@k", key);
+                    if (upd.ExecuteNonQuery() > 0)
+                    {
+                        tx.Commit();
+                        return true;
+                    }
+                }
+
+                // No row — insert.
+                using (var ins = new SqlCommand(@"
+                    INSERT INTO dbo.ToolConfigs (UserId, ConfigKey, ConfigValue, UpdatedAt)
+                    VALUES (@uid, @k, @v, SYSUTCDATETIME())", conn, tx))
+                {
+                    ins.Parameters.AddWithValue("@uid", userId);
+                    ins.Parameters.AddWithValue("@k", key);
+                    ins.Parameters.AddWithValue("@v", (object?)value ?? DBNull.Value);
+                    ins.ExecuteNonQuery();
+                }
+
+                tx.Commit();
+                return true;
+            }
+            catch
+            {
+                tx.Rollback();
+                throw;
+            }
+        }
+
+        /// <summary>Returns every key for this user, with the effective value already merged.</summary>
+        public static Dictionary<string, string?> GetAllToolConfigs(int userId)
+        {
+            var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            var keys = new[]
+            {
+                ToolConfigKeys.NmapPath,
+                ToolConfigKeys.MitmDumpPath,
+                ToolConfigKeys.DefaultNmapArgs,
+                ToolConfigKeys.DefaultScriptTimeout,
+                ToolConfigKeys.ShowRawOutput
+            };
+            foreach (var k in keys)
+                result[k] = GetToolConfig(userId, k);
+            return result;
+        }
+
+        #endregion
+        
         #region Scheduled Scans
 
         public class ScheduledScanInfo
