@@ -82,41 +82,43 @@ namespace SwissArmyKnife
             return true;
         }
 
+        // ── Network scan: routes to RegularUserScanForm (Create on save) ─
         private void BtnNetworkScanner_Click(object sender, EventArgs e)
         {
             if (!CanPerformScan()) return;
 
-            // Show limited Network Scanner for Regular User
-            NetworkScannerForm scanner = new NetworkScannerForm();
-            scanner.ShowDialog();
-
-            // Log the scan and update stats
-            int scanId = DatabaseQueries.InsertScan(currentUserId, "Network", "Manual Scan", "Basic", null, "Completed");
-            DatabaseQueries.LogAudit(currentUserId, "SCAN_STARTED", "Network", scanId.ToString(), "Regular user started network scan");
+            using var f = new RegularUserScanForm(currentUserId);
+            Hide();
+            f.ShowDialog(this);
+            Show();
 
             LoadUserStats();
         }
 
+        // ── History: routes to RegularUserHistoryForm (Read/Update/Delete) ─
+        private void BtnScanHistory_Click(object sender, EventArgs e)
+        {
+            using var f = new RegularUserHistoryForm(currentUserId);
+            Hide();
+            f.ShowDialog(this);
+            Show();
+        }
+
+        // ── Web audit: unchanged route to WebSecurityAuditForm ───────────
         private void BtnWebAuditor_Click(object sender, EventArgs e)
         {
             if (!CanPerformScan()) return;
 
-            // Show limited Web Security Auditor for Regular User
-            WebSecurityAuditForm auditor = new WebSecurityAuditForm();
-            auditor.ShowDialog();
+            using var auditor = new WebSecurityAuditForm();
+            auditor.ShowDialog(this);
 
-            // Log the scan and update stats
-            int scanId = DatabaseQueries.InsertScan(currentUserId, "Web", "Web Audit", "Basic", null, "Completed");
-            DatabaseQueries.LogAudit(currentUserId, "SCAN_STARTED", "Web", scanId.ToString(), "Regular user started web audit");
+            int scanId = DatabaseQueries.InsertScan(
+                currentUserId, "Web", "Web Audit", "Basic", null, "Completed");
+            DatabaseQueries.LogAudit(
+                currentUserId, "SCAN_STARTED", "Web", scanId.ToString(),
+                "Regular user started web audit");
 
             LoadUserStats();
-        }
-
-        private void BtnScanHistory_Click(object sender, EventArgs e)
-        {
-            // Show scan history for last 7 days only
-            ScanHistoryForm history = new ScanHistoryForm(currentUserId, 7);
-            history.ShowDialog();
         }
 
         private void BtnUpgrade_Click(object sender, EventArgs e)
@@ -234,4 +236,4 @@ namespace SwissArmyKnife
             }
         }
     }
-}    
+}

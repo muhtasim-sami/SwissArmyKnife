@@ -62,14 +62,10 @@ namespace SwissArmyKnife
 
         private void BtnNetworkScanner_Click(object sender, EventArgs e)
         {
-            NetworkScannerForm scanner = new NetworkScannerForm();
-
-            scanner.ShowDialog();
-
-            // Log the scan
-            int scanId = DatabaseQueries.InsertScan(currentUserId, "Network", "Manual Scan", "Full", null, "Completed");
-            DatabaseQueries.LogAudit(currentUserId, "SCAN_STARTED", "Network", scanId.ToString(), "Premium user started full network scan");
-
+            using var scan = new PremiumScanForm(currentUserId);
+            Hide();
+            scan.ShowDialog(this);
+            Show();
             LoadUserStats();
         }
 

@@ -111,6 +111,11 @@ namespace SwissArmyKnife
                 case "RegularUser":
                     dashboard = new RegularUserForm(username, userId);
                     break;
+
+                case "ToolManager":
+                    dashboard = new ToolManagerForm(username, userId);
+                    break;
+
                 //case "Viewer":
                   //  dashboard = new ViewerForm(username, userId);
                     //break;

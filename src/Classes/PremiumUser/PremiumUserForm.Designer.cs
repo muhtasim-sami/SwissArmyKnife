@@ -1,4 +1,4 @@
-﻿namespace SwissArmyKnife
+namespace SwissArmyKnife
 {
     partial class PremiumUserForm
     {

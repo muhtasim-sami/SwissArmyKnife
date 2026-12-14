@@ -407,6 +407,326 @@ namespace Database
             }
         }
 
+        public static bool UpdateScanNotes(int scanId, int userId, string notes)
+        {
+            using (SqlConnection conn = GetConnection())
+            {
+          string query = @"UPDATE dbo.Scans
+               SET Notes = @Notes
+               WHERE ScanId = @ScanId AND UserId = @UserId";
+          using (SqlCommand cmd = new SqlCommand(query, conn))
+          {
+              cmd.Parameters.AddWithValue("@Notes", notes ?? (object)DBNull.Value);
+              cmd.Parameters.AddWithValue("@ScanId", scanId);
+              cmd.Parameters.AddWithValue("@UserId", userId);
+              conn.Open();
+              return cmd.ExecuteNonQuery() > 0;
+          }
+            }
+        }
+
+        public static bool DeleteUserScan(int scanId, int userId)
+        {
+            using (SqlConnection conn = GetConnection())
+            {
+          // Cascades delete HostResults and PortResults via the FK ON DELETE CASCADE
+          string query = "DELETE FROM dbo.Scans WHERE ScanId = @ScanId AND UserId = @UserId";
+          using (SqlCommand cmd = new SqlCommand(query, conn))
+          {
+              cmd.Parameters.AddWithValue("@ScanId", scanId);
+              cmd.Parameters.AddWithValue("@UserId", userId);
+              conn.Open();
+              return cmd.ExecuteNonQuery() > 0;
+          }
+            }
+        }
+
+        // Populate the Hosts Up / Open Ports counts for the history list.
+        public static int GetHostCountForScan(int scanId)
+        {
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(
+                "SELECT COUNT(1) FROM dbo.HostResults WHERE ScanId = @ScanId", conn);
+            cmd.Parameters.AddWithValue("@ScanId", scanId);
+            conn.Open();
+            return (int)cmd.ExecuteScalar();
+        }
+
+        public static int GetOpenPortCountForScan(int scanId)
+        {
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(@"
+                SELECT COUNT(1) FROM dbo.PortResults p
+                INNER JOIN dbo.HostResults h ON p.HostResultId = h.HostResultId
+                WHERE h.ScanId = @ScanId", conn);
+            cmd.Parameters.AddWithValue("@ScanId", scanId);
+            conn.Open();
+            return (int)cmd.ExecuteScalar();
+        }
+
+        // Update a scheduled scan's NextRun / Enabled state.
+        public static bool UpdateScheduledScan(int scheduleId, int userId, bool enabled, DateTime? nextRun)
+        {
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(@"
+                UPDATE dbo.ScheduledScans
+                SET Enabled = @Enabled, NextRun = @NextRun
+                WHERE ScheduleId = @ScheduleId AND UserId = @UserId", conn);
+            cmd.Parameters.AddWithValue("@Enabled", enabled);
+            cmd.Parameters.AddWithValue("@NextRun", nextRun.HasValue ? (object)nextRun.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@ScheduleId", scheduleId);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            conn.Open();
+            return cmd.ExecuteNonQuery() > 0;
+        }
+
+        // Load a single saved config so the scan form can be pre-filled.
+        public static SavedConfigInfo GetConfigurationById(int configId, int userId)
+        {
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(@"
+                SELECT ConfigId, UserId, Name, Options, CreatedAt
+                FROM dbo.SavedConfigs
+                WHERE ConfigId = @ConfigId AND UserId = @UserId", conn);
+            cmd.Parameters.AddWithValue("@ConfigId", configId);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            conn.Open();
+            using var r = cmd.ExecuteReader();
+            if (!r.Read()) return null;
+            return new SavedConfigInfo
+            {
+                ConfigId  = r.GetInt32(0),
+                UserId    = r.GetInt32(1),
+                Name      = r.GetString(2),
+                Options   = r.GetString(3),
+                CreatedAt = r.GetDateTime(4)
+            };
+        }
+
+        // Convenience wrapper: persist an nmap result into Scans/HostResults/PortResults.
+        public static int PersistScanResult(
+            int userId, string type, string target, string mode,
+            string optionsJson, IList<HostResult> hosts, string notes = null)
+        {
+            int scanId = InsertScan(userId, type, target, mode, optionsJson, "Running");
+            try
+            {
+                foreach (var h in hosts)
+                {
+                    int hostId = InsertHostResult(
+                        scanId, h.IpAddress,
+                        string.IsNullOrEmpty(h.Hostname) ? null : h.Hostname,
+                        h.IsAlive,
+                        h.PingMs > 0 ? (int?)h.PingMs : null,
+                        string.IsNullOrEmpty(h.OsHint) ? null : h.OsHint);
+
+                    foreach (var p in h.OpenPorts)
+                    {
+                        InsertPortResult(
+                            hostId, p.Port, p.Protocol, p.ServiceName,
+                            string.IsNullOrEmpty(p.Banner) ? null : p.Banner,
+                            p.ResponseMs > 0 ? (int?)p.ResponseMs : null);
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(notes))
+                    UpdateScanNotes(scanId, userId, notes);
+
+                UpdateScanStatus(scanId, "Completed", DateTime.UtcNow);
+                return scanId;
+            }
+            catch
+            {
+                UpdateScanStatus(scanId, "Error", DateTime.UtcNow);
+                throw;
+            }
+        }
+
+        public static class ScanRecordPersister
+        {
+            // Persist an entire NmapRunner result set into Scans/HostResults/PortResults
+            public static int Persist(int userId, string target, string mode, string optionsJson,
+                    IList<SwissArmyKnife.NetworkScanning.HostResult> hosts,
+                    string notes = null)
+            {
+          int scanId = InsertScan(userId, "Network", target, mode, optionsJson, "Done");
+
+          try
+          {
+              foreach (var h in hosts)
+              {
+            int hostId = InsertHostResult(
+                scanId,
+                h.IpAddress,
+                string.IsNullOrEmpty(h.Hostname) ? null : h.Hostname,
+                h.IsAlive,
+                h.PingMs > 0 ? (int?)h.PingMs : null,
+                string.IsNullOrEmpty(h.OsHint) ? null : h.OsHint);
+
+            foreach (var p in h.OpenPorts)
+            {
+                InsertPortResult(
+              hostId,
+              p.Port,
+              p.Protocol,
+              p.ServiceName,
+              string.IsNullOrEmpty(p.Banner) ? null : p.Banner,
+              p.ResponseMs > 0 ? (int?)p.ResponseMs : null);
+            }
+              }
+
+              if (!string.IsNullOrEmpty(notes))
+            UpdateScanNotes(scanId, userId, notes);
+
+              UpdateScanStatus(scanId, "Done", DateTime.UtcNow);
+              return scanId;
+          }
+          catch
+          {
+              UpdateScanStatus(scanId, "Error", DateTime.UtcNow);
+              throw;
+          }
+            }
+        }
+
+
+        // Load the full host+port tree for a scan, for the history drill-down
+        // and for the compare form's diff.
+        public static List<(HostResultInfo host, List<PortResultInfo> ports)> GetScanTree(int scanId, int userId)
+        {
+            var result = new List<(HostResultInfo, List<PortResultInfo>)>();
+
+            // Verify ownership first
+            using (var conn = GetConnection())
+            {
+                using var check = new SqlCommand(
+                    "SELECT COUNT(1) FROM dbo.Scans WHERE ScanId = @ScanId AND UserId = @UserId", conn);
+                check.Parameters.AddWithValue("@ScanId", scanId);
+                check.Parameters.AddWithValue("@UserId", userId);
+                conn.Open();
+                if ((int)check.ExecuteScalar() == 0) return result;
+            }
+
+            var hosts = GetHostResultsByScan(scanId);
+            foreach (var h in hosts)
+            {
+                var ports = GetPortResultsByHost(h.HostResultId);
+                result.Add((h, ports));
+            }
+            return result;
+        }
+
+        // Aggregate stats for the analytics dashboard.
+        public class AnalyticsSnapshot
+        {
+            public int TotalScans { get; set; }
+            public int ScansLast7Days { get; set; }
+            public int ScansLast30Days { get; set; }
+            public int NetworkScans { get; set; }
+            public int WebScans { get; set; }
+            public int TotalHostsDiscovered { get; set; }
+            public int TotalOpenPorts { get; set; }
+            public List<(string target, int count)> TopTargets { get; set; } = new();
+            public List<(int port, string service, int count)> TopPorts { get; set; } = new();
+            public List<(DateTime day, int count)> DailyCounts { get; set; } = new();
+        }
+
+        public static AnalyticsSnapshot GetAnalyticsSnapshot(int userId)
+        {
+            var snap = new AnalyticsSnapshot();
+
+            using var conn = GetConnection();
+            conn.Open();
+
+            // Totals by type
+            using (var cmd = new SqlCommand(@"
+                SELECT
+                    COUNT(1),
+                    SUM(CASE WHEN Type = 'Network' THEN 1 ELSE 0 END),
+                    SUM(CASE WHEN Type = 'Web'     THEN 1 ELSE 0 END),
+                    SUM(CASE WHEN StartTime >= DATEADD(DAY, -7,  SYSUTCDATETIME()) THEN 1 ELSE 0 END),
+                    SUM(CASE WHEN StartTime >= DATEADD(DAY, -30, SYSUTCDATETIME()) THEN 1 ELSE 0 END)
+                FROM dbo.Scans
+                WHERE UserId = @uid", conn))
+            {
+                cmd.Parameters.AddWithValue("@uid", userId);
+                using var r = cmd.ExecuteReader();
+                if (r.Read())
+                {
+                    snap.TotalScans       = r.GetInt32(0);
+                    snap.NetworkScans     = r.IsDBNull(1) ? 0 : r.GetInt32(1);
+                    snap.WebScans         = r.IsDBNull(2) ? 0 : r.GetInt32(2);
+                    snap.ScansLast7Days   = r.IsDBNull(3) ? 0 : r.GetInt32(3);
+                    snap.ScansLast30Days  = r.IsDBNull(4) ? 0 : r.GetInt32(4);
+                }
+            }
+
+            // Host/port totals across all this user's scans
+            using (var cmd = new SqlCommand(@"
+                SELECT
+                    (SELECT COUNT(1) FROM dbo.HostResults h
+                     INNER JOIN dbo.Scans s ON h.ScanId = s.ScanId
+                     WHERE s.UserId = @uid),
+                    (SELECT COUNT(1) FROM dbo.PortResults p
+                     INNER JOIN dbo.HostResults h ON p.HostResultId = h.HostResultId
+                     INNER JOIN dbo.Scans s ON h.ScanId = s.ScanId
+                     WHERE s.UserId = @uid)", conn))
+            {
+                cmd.Parameters.AddWithValue("@uid", userId);
+                using var r = cmd.ExecuteReader();
+                if (r.Read())
+                {
+                    snap.TotalHostsDiscovered = r.GetInt32(0);
+                    snap.TotalOpenPorts       = r.GetInt32(1);
+                }
+            }
+
+            // Top targets
+            using (var cmd = new SqlCommand(@"
+                SELECT TOP 10 Target, COUNT(1) AS Cnt
+                FROM dbo.Scans WHERE UserId = @uid
+                GROUP BY Target
+                ORDER BY Cnt DESC", conn))
+            {
+                cmd.Parameters.AddWithValue("@uid", userId);
+                using var r = cmd.ExecuteReader();
+                while (r.Read())
+                    snap.TopTargets.Add((r.GetString(0), r.GetInt32(1)));
+            }
+
+            // Top open ports
+            using (var cmd = new SqlCommand(@"
+                SELECT TOP 10 p.Port, ISNULL(p.ServiceName, 'unknown'), COUNT(1) AS Cnt
+                FROM dbo.PortResults p
+                INNER JOIN dbo.HostResults h ON p.HostResultId = h.HostResultId
+                INNER JOIN dbo.Scans s ON h.ScanId = s.ScanId
+                WHERE s.UserId = @uid
+                GROUP BY p.Port, p.ServiceName
+                ORDER BY Cnt DESC", conn))
+            {
+                cmd.Parameters.AddWithValue("@uid", userId);
+                using var r = cmd.ExecuteReader();
+                while (r.Read())
+                    snap.TopPorts.Add((r.GetInt32(0), r.GetString(1), r.GetInt32(2)));
+            }
+
+            // Daily counts for the last 14 days
+            using (var cmd = new SqlCommand(@"
+                SELECT CAST(StartTime AS DATE) AS Day, COUNT(1)
+                FROM dbo.Scans
+                WHERE UserId = @uid
+                  AND StartTime >= DATEADD(DAY, -14, SYSUTCDATETIME())
+                GROUP BY CAST(StartTime AS DATE)
+                ORDER BY Day", conn))
+            {
+                cmd.Parameters.AddWithValue("@uid", userId);
+                using var r = cmd.ExecuteReader();
+                while (r.Read())
+                    snap.DailyCounts.Add((r.GetDateTime(0), r.GetInt32(1)));
+            }
+
+            return snap;
+        }
         #endregion
 
         #region Host Results
@@ -447,6 +767,42 @@ namespace Database
             }
         }
 
+        public static List<HostResultInfo> GetHostResultsByScan(int scanId)
+        {
+            var list = new List<HostResultInfo>();
+            using (var conn = GetConnection())
+            {
+                string query = @"
+                    SELECT HostResultId, ScanId, IpAddress, Hostname, IsAlive, PingMs, OsHint, ScanTime
+                    FROM dbo.HostResults
+                    WHERE ScanId = @ScanId
+                    ORDER BY IpAddress";
+                using (var cmd = new SqlCommand(query, conn))
+                {
+                    cmd.Parameters.AddWithValue("@ScanId", scanId);
+                    conn.Open();
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            list.Add(new HostResultInfo
+                            {
+                                HostResultId = r.GetInt32(0),
+                                ScanId       = r.GetInt32(1),
+                                IpAddress    = r.GetString(2),
+                                Hostname     = r.IsDBNull(3) ? null : r.GetString(3),
+                                IsAlive      = r.GetBoolean(4),
+                                PingMs       = r.IsDBNull(5) ? (int?)null : r.GetInt32(5),
+                                OsHint       = r.IsDBNull(6) ? null : r.GetString(6),
+                                ScanTime     = r.GetDateTime(7)
+                            });
+                        }
+                    }
+                }
+            }
+            return list;
+        }
+
         #endregion
 
         #region Port Results
@@ -482,6 +838,41 @@ namespace Database
                     cmd.ExecuteNonQuery();
                 }
             }
+        }
+
+        public static List<PortResultInfo> GetPortResultsByHost(int hostResultId)
+        {
+            var list = new List<PortResultInfo>();
+            using (var conn = GetConnection())
+            {
+                string query = @"
+                    SELECT PortResultId, HostResultId, Port, Protocol, ServiceName, Banner, ResponseMs
+                    FROM dbo.PortResults
+                    WHERE HostResultId = @HostResultId
+                    ORDER BY Port";
+                using (var cmd = new SqlCommand(query, conn))
+                {
+                    cmd.Parameters.AddWithValue("@HostResultId", hostResultId);
+                    conn.Open();
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            list.Add(new PortResultInfo
+                            {
+                                PortResultId = r.GetInt32(0),
+                                HostResultId = r.GetInt32(1),
+                                Port         = r.GetInt32(2),
+                                Protocol     = r.GetString(3),
+                                ServiceName  = r.IsDBNull(4) ? null : r.GetString(4),
+                                Banner       = r.IsDBNull(5) ? null : r.GetString(5),
+                                ResponseMs   = r.IsDBNull(6) ? (int?)null : r.GetInt32(6)
+                            });
+                        }
+                    }
+                }
+            }
+            return list;
         }
 
         #endregion
@@ -754,6 +1145,26 @@ namespace Database
                 }
             }
         }
+
+	public static bool EditScheduledScan(
+	    int scheduleId, int userId, string name, string scanOptions,
+	    string cronExpression, DateTime? nextRun)
+	{
+	    using var conn = GetConnection();
+	    using var cmd = new SqlCommand(@"
+		UPDATE dbo.ScheduledScans
+		SET Name = @Name, ScanOptions = @ScanOptions,
+		    CronExpression = @Cron, NextRun = @NextRun
+		WHERE ScheduleId = @ScheduleId AND UserId = @UserId", conn);
+	    cmd.Parameters.AddWithValue("@Name", name);
+	    cmd.Parameters.AddWithValue("@ScanOptions", scanOptions);
+	    cmd.Parameters.AddWithValue("@Cron", cronExpression ?? (object)DBNull.Value);
+	    cmd.Parameters.AddWithValue("@NextRun", nextRun.HasValue ? (object)nextRun.Value : DBNull.Value);
+	    cmd.Parameters.AddWithValue("@ScheduleId", scheduleId);
+	    cmd.Parameters.AddWithValue("@UserId", userId);
+	    conn.Open();
+	    return cmd.ExecuteNonQuery() > 0;
+	}
 
         #endregion
 

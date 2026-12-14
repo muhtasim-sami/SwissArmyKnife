@@ -103,15 +103,16 @@
             lvHistory.FullRowSelect = true;
             lvHistory.BackColor = Color.FromArgb(35, 35, 43);
             lvHistory.ForeColor = Color.FromArgb(220, 220, 230);
-            lvHistory.Columns.Add("Scan Type", 100);
-            lvHistory.Columns.Add("Target", 250);
+            lvHistory.Columns.Add("ID", 50);
+            lvHistory.Columns.Add("Type", 90);
+            lvHistory.Columns.Add("Target", 220);
             lvHistory.Columns.Add("Mode", 100);
-            lvHistory.Columns.Add("Date", 150);
-            lvHistory.Columns.Add("Duration", 100);
-            lvHistory.Columns.Add("Hosts Up", 80);
-            lvHistory.Columns.Add("Open Ports", 80);
-            lvHistory.Columns.Add("Status", 100);
-
+            lvHistory.Columns.Add("Date", 140);
+            lvHistory.Columns.Add("Duration", 80);
+            lvHistory.Columns.Add("Hosts", 70);
+            lvHistory.Columns.Add("Ports", 70);
+            lvHistory.Columns.Add("Status", 90);
+            lvHistory.DoubleClick += LvHistory_DoubleClick;
             // Button panel
             Panel buttonPanel = new Panel();
             buttonPanel.Dock = DockStyle.Bottom;

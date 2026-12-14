@@ -39,11 +39,11 @@
             lvSchedules.FullRowSelect = true;
             lvSchedules.BackColor = Color.FromArgb(35, 35, 43);
             lvSchedules.ForeColor = Color.FromArgb(220, 220, 230);
-            lvSchedules.Columns.Add("Schedule Name", 180);
-            lvSchedules.Columns.Add("Scan Type", 120);
-            lvSchedules.Columns.Add("Target", 180);
-            lvSchedules.Columns.Add("Frequency", 120);
-            lvSchedules.Columns.Add("Next Run", 150);
+			lvSchedules.Columns.Add("Name", 200);
+			lvSchedules.Columns.Add("Status", 90);
+			lvSchedules.Columns.Add("Frequency", 100);
+			lvSchedules.Columns.Add("Next Run", 150);
+			lvSchedules.Columns.Add("Config", 250);
 
             btnAdd = new Button();
             btnAdd.Text = "Add Schedule";
@@ -60,7 +60,7 @@
             btnEdit.ForeColor = Color.White;
             btnEdit.FlatStyle = FlatStyle.Flat;
             btnEdit.Size = new Size(100, 35);
-            btnEdit.Location = new Point(170, 420);
+            btnEdit.Location = new Point(160, 420);
             btnEdit.Click += BtnEdit_Click;
 
             btnDelete = new Button();
@@ -69,7 +69,7 @@
             btnDelete.ForeColor = Color.White;
             btnDelete.FlatStyle = FlatStyle.Flat;
             btnDelete.Size = new Size(100, 35);
-            btnDelete.Location = new Point(290, 420);
+            btnDelete.Location = new Point(270, 420);
             btnDelete.Click += BtnDelete_Click;
 
             btnClose = new Button();
@@ -78,7 +78,7 @@
             btnClose.ForeColor = Color.White;
             btnClose.FlatStyle = FlatStyle.Flat;
             btnClose.Size = new Size(100, 35);
-            btnClose.Location = new Point(670, 420);
+            btnClose.Location = new Point(660, 420);
             btnClose.Click += (s, e) => Close();
 
             btnToggle = new Button();
@@ -87,13 +87,14 @@
             btnToggle.ForeColor = Color.White;
             btnToggle.FlatStyle = FlatStyle.Flat;
             btnToggle.Size = new Size(120, 35);
-            btnToggle.Location = new Point(410, 450);
+            btnToggle.Location = new Point(380, 450);
             btnToggle.Click += BtnToggle_Click;
 
             Controls.Add(btnClose);
             Controls.Add(btnDelete);
             Controls.Add(btnEdit);
             Controls.Add(btnAdd);
+            Controls.Add(btnToggle);
             Controls.Add(lvSchedules);
 
         }

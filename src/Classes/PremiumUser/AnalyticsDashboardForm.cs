@@ -1,63 +1,103 @@
-﻿using Database;
+﻿using System;
+using System.Drawing;
+using System.Text;
+
+using DatabaseQueries = Database.DatabaseQueries;
 
 namespace SwissArmyKnife
 {
     public partial class AnalyticsDashboardForm : Form
     {
-        private int userId;
+        private readonly int _userId;
+
         public AnalyticsDashboardForm(int userId)
         {
-            this.userId = userId;
             InitializeComponent();
-            LoadAnalytics();
+            _userId = userId;
+            Load += (_, _) => LoadAnalytics();
         }
 
         private void LoadAnalytics()
         {
-            int totalScans = DatabaseQueries.GetUserTotalScanCount(userId);
-            int scansThisMonth = DatabaseQueries.GetUserScanCountThisMonth(userId);
-
-            var scans = DatabaseQueries.GetUserScans(userId, 30);
-            int networkScans = 0;
-            int webScans = 0;
-
-            foreach (var scan in scans)
+            try
             {
-                if (scan.Type == "Network") networkScans++;
-                if (scan.Type == "Web") webScans++;
+                var snap = DatabaseQueries.GetAnalyticsSnapshot(_userId);
+                var sb = new StringBuilder();
+
+                sb.AppendLine("ANALYTICS DASHBOARD");
+                sb.AppendLine(new string('=', 55));
+                sb.AppendLine();
+
+                sb.AppendLine("SCAN VOLUME");
+                sb.AppendLine(new string('-', 40));
+                sb.AppendLine($"  Total scans (all time)   : {snap.TotalScans}");
+                sb.AppendLine($"  Last 7 days              : {snap.ScansLast7Days}");
+                sb.AppendLine($"  Last 30 days             : {snap.ScansLast30Days}");
+                sb.AppendLine($"  Network scans            : {snap.NetworkScans}");
+                sb.AppendLine($"  Web scans                : {snap.WebScans}");
+                sb.AppendLine();
+
+                sb.AppendLine("RESULTS");
+                sb.AppendLine(new string('-', 40));
+                sb.AppendLine($"  Hosts discovered         : {snap.TotalHostsDiscovered}");
+                sb.AppendLine($"  Open ports found         : {snap.TotalOpenPorts}");
+                sb.AppendLine();
+
+                sb.AppendLine("TOP TARGETS (most scanned)");
+                sb.AppendLine(new string('-', 40));
+                if (snap.TopTargets.Count == 0)
+                    sb.AppendLine("  (no data)");
+                else
+                    foreach (var (target, count) in snap.TopTargets)
+                        sb.AppendLine($"  {target,-40} {count,3} scan(s)");
+                sb.AppendLine();
+
+                sb.AppendLine("TOP OPEN PORTS");
+                sb.AppendLine(new string('-', 40));
+                if (snap.TopPorts.Count == 0)
+                    sb.AppendLine("  (no data)");
+                else
+                    foreach (var (port, svc, count) in snap.TopPorts)
+                        sb.AppendLine($"  {port,-6} {svc,-20} {count,3} host(s)");
+                sb.AppendLine();
+
+                sb.AppendLine("DAILY ACTIVITY (last 14 days)");
+                sb.AppendLine(new string('-', 40));
+                if (snap.DailyCounts.Count == 0)
+                {
+                    sb.AppendLine("  (no scans in the last 14 days)");
+                }
+                else
+                {
+                    int max = 1;
+                    foreach (var (_, c) in snap.DailyCounts) if (c > max) max = c;
+                    foreach (var (day, count) in snap.DailyCounts)
+                    {
+                        int barLen = (int)Math.Round((double)count / max * 30);
+                        string bar = new string('█', barLen);
+                        sb.AppendLine($"  {day:MM-dd}  {bar,-30} {count}");
+                    }
+                }
+                sb.AppendLine();
+
+                sb.AppendLine("RECOMMENDATIONS");
+                sb.AppendLine(new string('-', 40));
+                if (snap.TotalScans == 0)
+                    sb.AppendLine("  • Run your first scan to populate analytics.");
+                else if (snap.ScansLast7Days == 0)
+                    sb.AppendLine("  • No scans in the last week — schedule recurring scans.");
+                else
+                    sb.AppendLine("  • Schedule weekly scans for continuous monitoring.");
+                if (snap.TopPorts.Count > 0)
+                    sb.AppendLine($"  • Review port {snap.TopPorts[0].port} ({snap.TopPorts[0].service}) " +
+                                  "across hosts for risk.");
+
+                rtbAnalytics.Text = sb.ToString();
             }
-
-            rtbAnalytics.Clear();
-            rtbAnalytics.AppendText("ANALYTICS DASHBOARD\n");
-            rtbAnalytics.AppendText(new string('=', 50) + "\n\n");
-            rtbAnalytics.AppendText($"User: Premium\n");
-            rtbAnalytics.AppendText($"Total Scans (All Time): {totalScans}\n\n");
-            rtbAnalytics.AppendText("SCAN STATISTICS (Last 30 Days):\n");
-            rtbAnalytics.AppendText(new string('-', 40) + "\n");
-            rtbAnalytics.AppendText($"  Total scans: {scans.Count}\n");
-            rtbAnalytics.AppendText($"  Network scans: {networkScans}\n");
-            rtbAnalytics.AppendText($"  Web audits: {webScans}\n");
-            rtbAnalytics.AppendText($"  This month: {scansThisMonth}\n\n");
-
-            rtbAnalytics.AppendText("PERFORMANCE METRICS:\n");
-            rtbAnalytics.AppendText(new string('-', 40) + "\n");
-            rtbAnalytics.AppendText("  Average scan duration: ~30 seconds\n");
-            rtbAnalytics.AppendText("  Most active day: Weekdays\n");
-            rtbAnalytics.AppendText("  Peak usage time: 10:00 - 15:00\n\n");
-
-            rtbAnalytics.AppendText("FEATURE USAGE:\n");
-            rtbAnalytics.AppendText(new string('-', 40) + "\n");
-            rtbAnalytics.AppendText("  ✓ Full port scanning enabled\n");
-            rtbAnalytics.AppendText("  ✓ Export formats: CSV, TXT, PDF\n");
-            rtbAnalytics.AppendText("  ✓ Scheduled scans: Active\n");
-            rtbAnalytics.AppendText("  ✓ Saved configurations: Available\n\n");
-
-            rtbAnalytics.AppendText("RECOMMENDATIONS:\n");
-            rtbAnalytics.AppendText(new string('-', 40) + "\n");
-            rtbAnalytics.AppendText("  • Schedule weekly scans for continuous monitoring\n");
-            rtbAnalytics.AppendText("  • Save frequently used configurations\n");
-            rtbAnalytics.AppendText("  • Use compare feature to track changes over time\n");
+            catch (Exception ex)
+            {
+                rtbAnalytics.Text = $"Failed to load analytics:\n{ex.Message}";
+            }
         }
     }
 }
-

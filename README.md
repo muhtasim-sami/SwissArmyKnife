@@ -101,6 +101,46 @@ A comprehensive .NET 8 WinForms application for authorized network and web secur
 
 ## Usage
 
+### Setup
+
+for setup the database
+```powershell
+sqlcmd -S localhost -E -No -i "sqlQueries\00_Setup_Database.sql"
+```
+
+for reset the database
+```powershell
+sqlcmd -S localhost -E -No -i "sqlQueries\00_Setup_Database.sql"
+```
+
+for writing query directly
+```powershell
+sqlcmd -S localhost -E -No -Q "SELECT name FROM sys.databases;"
+```
+
+for wirting query in a spesific database 
+```powershell
+sqlcmd -S localhost -E -No -d SwissArmyKnife -Q "SELECT RoleId, Name FROM dbo.Roles;"
+
+```
+
+```powershell
+# Interactive — prompts for YES confirmation
+.\Reset-Database.ps1
+
+# Reset and immediately rebuild the whole schema in one go
+.\Reset-Database.ps1 -FullSetup
+
+# SQL Express instance
+.\Reset-Database.ps1 -Server "localhost\SQLEXPRESS" -FullSetup
+
+# SQL auth instead of Windows auth
+.\Reset-Database.ps1 -SqlAuth -Username sa -Password "YourPassword" -FullSetup
+
+# CI / scripted (no prompt)
+.\Reset-Database.ps1 -Force -FullSetup
+```
+
 ### Getting Started
 
 1. **Build & Run**:
