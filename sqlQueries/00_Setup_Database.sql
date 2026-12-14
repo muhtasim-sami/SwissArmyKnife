@@ -354,6 +354,111 @@ GO
 -- GO
 
 /* -------------------------------------------------------------------------
+   Seed default users — one per role
+   -------------------------------------------------------------------------
+   Passwords (in plaintext, for your reference only):
+
+     admin        / Admin@12345
+     premium      / Premium@12345
+     regular      / Regular@12345
+     viewer       / Viewer@12345
+     toolmanager  / ToolManager@12345
+
+   Hashes below were computed with:
+       Base64( SHA256( UTF8( password ) ) )
+   which is what DatabaseQueries.HashPassword() does.
+
+   All accounts are created IsActive = 1 and are idempotent — if the
+   username already exists, nothing happens.
+
+   CHANGE THESE PASSWORDS IMMEDIATELY in production.
+   ------------------------------------------------------------------------- */
+
+-- admin
+IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Username = 'admin')
+BEGIN
+    INSERT INTO dbo.Users (Username, PasswordHash, Email, RoleId, IsActive, CreatedAt)
+    VALUES (
+        'admin',
+        'byy53Y9LZeJOHD8/pbxXmCNJI38Rq86s1Fu8t01iHCU=',
+        'admin@swissarmyknife.local',
+        (SELECT RoleId FROM dbo.Roles WHERE Name = 'Admin'),
+        1,
+        SYSUTCDATETIME()
+    );
+END
+GO
+-- premium
+IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Username = 'premium')
+BEGIN
+    INSERT INTO dbo.Users (Username, PasswordHash, Email, RoleId, IsActive, CreatedAt)
+    VALUES (
+        'premium',
+        'G1V56vrbLk2I8JUZoVSyyWVJjT14Jy2CbhfqX2KVQAY=',
+        'premium@swissarmyknife.local',
+        (SELECT RoleId FROM dbo.Roles WHERE Name = 'PremiumUser'),
+        1,
+        SYSUTCDATETIME()
+    );
+END
+GO
+
+-- regular
+IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Username = 'regular')
+BEGIN
+    INSERT INTO dbo.Users (Username, PasswordHash, Email, RoleId, IsActive, CreatedAt)
+    VALUES (
+        'regular',
+        '8ud3+fkVehhGfNoFOCDijRKze0TUux8u7kjg1Ohdibc=',
+        'regular@swissarmyknife.local',
+        (SELECT RoleId FROM dbo.Roles WHERE Name = 'RegularUser'),
+        1,
+        SYSUTCDATETIME()
+    );
+END
+GO
+
+-- viewer
+IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Username = 'viewer')
+BEGIN
+    INSERT INTO dbo.Users (Username, PasswordHash, Email, RoleId, IsActive, CreatedAt)
+    VALUES (
+        'viewer',
+        '31unnAexlmLdWaQGMb4dCRAAO/fnxvXJIYn4PFLon9w=',
+        'viewer@swissarmyknife.local',
+        (SELECT RoleId FROM dbo.Roles WHERE Name = 'Viewer'),
+        1,
+        SYSUTCDATETIME()
+    );
+END
+GO
+
+-- toolmanager
+IF NOT EXISTS (SELECT 1 FROM dbo.Users WHERE Username = 'toolmanager')
+BEGIN
+    INSERT INTO dbo.Users (Username, PasswordHash, Email, RoleId, IsActive, CreatedAt)
+    VALUES (
+        'toolmanager',
+        'qlh5sxFiRy+CCZQlYNc3JFw0E9hwuMgGZGAd7JFcE8A=',
+        'toolmanager@swissarmyknife.local',
+        (SELECT RoleId FROM dbo.Roles WHERE Name = 'ToolManager'),
+        1,
+        SYSUTCDATETIME()
+    );
+END
+GO
+
+/* -------------------------------------------------------------------------
+   Verification
+   ------------------------------------------------------------------------- */
+SELECT u.UserId, u.Username, u.Email, r.Name AS Role, u.IsActive
+FROM dbo.Users u
+INNER JOIN dbo.Roles r ON u.RoleId = r.RoleId
+WHERE u.Username IN ('admin','premium','regular','viewer','toolmanager')
+ORDER BY u.UserId;
+GO
+
+/* -------------------------------------------------------------------------
    16. Verification
    ------------------------------------------------------------------------- */
 SELECT 'Tables'  AS Kind, COUNT(*) AS Count FROM sys.tables
@@ -362,3 +467,5 @@ SELECT 'Roles',   COUNT(*) FROM dbo.Roles
 UNION ALL
 SELECT 'Users',   COUNT(*) FROM dbo.Users;
 GO
+
+
