@@ -40,7 +40,7 @@ namespace SwissArmyKnife
             ListViewItem item1 = new ListViewItem("Network Scan - Production");
             item1.SubItems.Add("Network Scanner");
             item1.SubItems.Add("192.168.1.0/24");
-            item1.SubItems.Add("2024-01-15 14:30:00");
+            item1.SubItems.Add("2026-12-15 14:30:00");
             item1.SubItems.Add("Completed");
             item1.Tag = "report_1.txt";
             lvReports.Items.Add(item1);
@@ -48,7 +48,7 @@ namespace SwissArmyKnife
             ListViewItem item2 = new ListViewItem("Web Audit - Corporate Site");
             item2.SubItems.Add("Web Auditor");
             item2.SubItems.Add("https://example.com");
-            item2.SubItems.Add("2024-01-14 10:15:00");
+            item2.SubItems.Add("2026-12-14 10:15:00");
             item2.SubItems.Add("Completed");
             item2.Tag = "report_2.txt";
             lvReports.Items.Add(item2);
@@ -56,7 +56,7 @@ namespace SwissArmyKnife
             ListViewItem item3 = new ListViewItem("TLS Inspection - API Server");
             item3.SubItems.Add("Web Auditor");
             item3.SubItems.Add("https://api.example.com");
-            item3.SubItems.Add("2024-01-13 09:45:00");
+            item3.SubItems.Add("2026-12-13 09:45:00");
             item3.SubItems.Add("Completed");
             item3.Tag = "report_3.txt";
             lvReports.Items.Add(item3);
