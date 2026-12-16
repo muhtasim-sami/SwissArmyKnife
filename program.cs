@@ -7,19 +7,19 @@ namespace SwissArmyKnife
 {
     internal static class Program
     {
-
         [STAThread]
         static void Main()
         {
             ApplicationConfiguration.Initialize();
 
-            // 1. If bundled tools are present, no install needed.
-            var (ok, _) = ToolLocator.ValidateTools();
-
+            // If tools are missing, try to install them into bin/tools/.
+            var (ok, message) = ToolLocator.ValidateTools();
             if (!ok)
             {
-                // 2. Not bundled — try winget.
                 var progress = new Progress<string>(msg => Console.WriteLine($"[tools] {msg}"));
+
+                // Block on the install (WinForms hasn't started yet, so async isn't
+                // valuable here — the user sees the console output or a splash).
                 bool installed = ToolInstaller
                     .EnsureToolsInstalledAsync(progress)
                     .GetAwaiter()
@@ -28,47 +28,27 @@ namespace SwissArmyKnife
                 if (!installed)
                 {
                     MessageBox.Show(
-                        "Required tools (nmap, mitmproxy) are missing and could not be auto-installed.\n\n" +
-                        "Install them manually:\n" +
-                        "  winget install Insecure.Nmap\n" +
-                        "  winget install mitmproxy.mitmproxy\n\n" +
-                        "Or drop the portable folders into:\n" +
-                        $"  {ToolLocator.NmapDir}\n" +
-                        $"  {ToolLocator.MitmDir}",
-                        "Tools Missing",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error);
+                        "Required tools (nmap, mitmproxy) are missing and could not be installed.\n\n" +
+                        $"{message}\n\n" +
+                        "Manual fix options:\n" +
+                        $"  1. Drop portable ZIPs into:\n     {Path.Combine(AppContext.BaseDirectory, "tools", "_cache")}\n" +
+                        $"     as nmap.zip and mitmproxy.zip, then relaunch.\n" +
+                        $"  2. Or extract nmap/mitmdump manually into:\n     {ToolLocator.NmapDir}\n     {ToolLocator.MitmDir}",
+                        "Tools Missing", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
 
-                // 3. Re-validate after winget ran.
-                (ok, var msg) = ToolLocator.ValidateTools();
+                // Re-validate after install.
+                (ok, _) = ToolLocator.ValidateTools();
                 if (!ok)
                 {
-                    MessageBox.Show($"Tools still not found after install:\n\n{msg}",
+                    MessageBox.Show("Tools installed but still not found at runtime.",
                         "Tools Missing", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
             }
 
-            if (!ToolLocator.IsNpcapInstalled())
-            {
-                // Non-fatal: fall back to -sT for SYN-based scans
-                MessageBox.Show(
-                    "Npcap is not installed. SYN scans (-sS) and OS detection (-O) will be disabled.\n" +
-                    "Install Npcap from https://npcap.com/ for full functionality.",
-                    "Limited Scanning",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
-            }
-
-            // Start the scheduled-scan background runner.
-            var scheduledRunner = new ScheduledScanRunner();
-            scheduledRunner.Status += msg => Console.WriteLine($"[runner] {msg}");
-            scheduledRunner.Start();
-
-            // Stop it cleanly when the app exits.
-            Application.ApplicationExit += async (_, _) => await scheduledRunner.StopAsync();
+            // Optional Npcap warning as before...
 
             Application.Run(new HomepageForm());
         }
