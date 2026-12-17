@@ -1251,25 +1251,25 @@ namespace Database
             }
         }
 
-	public static bool EditScheduledScan(
-	    int scheduleId, int userId, string name, string scanOptions,
-	    string cronExpression, DateTime? nextRun)
-	{
-	    using var conn = GetConnection();
-	    using var cmd = new SqlCommand(@"
-		UPDATE dbo.ScheduledScans
-		SET Name = @Name, ScanOptions = @ScanOptions,
-		    CronExpression = @Cron, NextRun = @NextRun
-		WHERE ScheduleId = @ScheduleId AND UserId = @UserId", conn);
-	    cmd.Parameters.AddWithValue("@Name", name);
-	    cmd.Parameters.AddWithValue("@ScanOptions", scanOptions);
-	    cmd.Parameters.AddWithValue("@Cron", cronExpression ?? (object)DBNull.Value);
-	    cmd.Parameters.AddWithValue("@NextRun", nextRun.HasValue ? (object)nextRun.Value : DBNull.Value);
-	    cmd.Parameters.AddWithValue("@ScheduleId", scheduleId);
-	    cmd.Parameters.AddWithValue("@UserId", userId);
-	    conn.Open();
-	    return cmd.ExecuteNonQuery() > 0;
-	}
+        public static bool EditScheduledScan(
+            int scheduleId, int userId, string name, string scanOptions,
+            string cronExpression, DateTime? nextRun)
+        {
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(@"
+          UPDATE dbo.ScheduledScans
+          SET Name = @Name, ScanOptions = @ScanOptions,
+              CronExpression = @Cron, NextRun = @NextRun
+          WHERE ScheduleId = @ScheduleId AND UserId = @UserId", conn);
+            cmd.Parameters.AddWithValue("@Name", name);
+            cmd.Parameters.AddWithValue("@ScanOptions", scanOptions);
+            cmd.Parameters.AddWithValue("@Cron", cronExpression ?? (object)DBNull.Value);
+            cmd.Parameters.AddWithValue("@NextRun", nextRun.HasValue ? (object)nextRun.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@ScheduleId", scheduleId);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            conn.Open();
+            return cmd.ExecuteNonQuery() > 0;
+        }
 
         #endregion
 
@@ -1349,6 +1349,142 @@ namespace Database
             return reports;
         }
 
+        // List reports that belong to a specific user (typically a Viewer or Premium user).
+        public static List<ReportInfo> GetReportsForUserEx(int userId, int limit = 200)
+        {
+            var list = new List<ReportInfo>();
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(@"
+                SELECT TOP (@Limit) ReportId, ScanId, UserId, Title, ContentPath, Content, Format, CreatedAt
+                FROM dbo.Reports
+                WHERE UserId = @UserId
+                ORDER BY CreatedAt DESC", conn);
+            cmd.Parameters.AddWithValue("@Limit", limit);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            conn.Open();
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                list.Add(new ReportInfo
+                {
+                    ReportId    = r.GetInt32(0),
+                    ScanId      = r.IsDBNull(1) ? (int?)null : r.GetInt32(1),
+                    UserId      = r.IsDBNull(2) ? (int?)null : r.GetInt32(2),
+                    Title       = r.GetString(3),
+                    ContentPath = r.IsDBNull(4) ? null : r.GetString(4),
+                    Content     = r.IsDBNull(5) ? null : r.GetString(5),
+                    Format      = r.GetString(6),
+                    CreatedAt   = r.GetDateTime(7)
+                });
+            }
+            return list;
+        }
+
+        // Load one report, verifying the caller is allowed to see it.
+        public static ReportInfo? GetReportById(int reportId, int userId, bool isAdmin = false)
+        {
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(@"
+                SELECT ReportId, ScanId, UserId, Title, ContentPath, Content, Format, CreatedAt
+                FROM dbo.Reports
+                WHERE ReportId = @rid
+                  AND (@admin = 1 OR UserId = @UserId)", conn);
+            cmd.Parameters.AddWithValue("@rid", reportId);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            cmd.Parameters.AddWithValue("@admin", isAdmin ? 1 : 0);
+            conn.Open();
+            using var r = cmd.ExecuteReader();
+            if (!r.Read()) return null;
+            return new ReportInfo
+            {
+                ReportId    = r.GetInt32(0),
+                ScanId      = r.IsDBNull(1) ? (int?)null : r.GetInt32(1),
+                UserId      = r.IsDBNull(2) ? (int?)null : r.GetInt32(2),
+                Title       = r.GetString(3),
+                ContentPath = r.IsDBNull(4) ? null : r.GetString(4),
+                Content     = r.IsDBNull(5) ? null : r.GetString(5),
+                Format      = r.GetString(6),
+                CreatedAt   = r.GetDateTime(7)
+            };
+        }
+
+        // Assign a report to a viewer (change the report's UserId).
+        public static bool AssignReportToUser(int reportId, int newUserId, int adminId)
+        {
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(@"
+                UPDATE dbo.Reports SET UserId = @newUid WHERE ReportId = @rid", conn);
+            cmd.Parameters.AddWithValue("@newUid", newUserId);
+            cmd.Parameters.AddWithValue("@rid", reportId);
+            conn.Open();
+            bool ok = cmd.ExecuteNonQuery() > 0;
+            if (ok)
+                LogAudit(adminId, "ASSIGN_REPORT", "Report", reportId.ToString(),
+                         $"Report #{reportId} assigned to user #{newUserId}");
+            return ok;
+        }
+
+        /// <summary>
+        /// Every report in the database, newest first.
+        /// Used by the public ViewerForm — no ownership check because it's
+        /// intended for shared report browsing.
+        /// </summary>
+        public static List<ReportInfo> GetAllReports(int limit = 500)
+        {
+            var list = new List<ReportInfo>();
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(@"
+                SELECT TOP (@Limit) ReportId, ScanId, UserId, Title, ContentPath, Content, Format, CreatedAt
+                FROM dbo.Reports
+                ORDER BY CreatedAt DESC", conn);
+            cmd.Parameters.AddWithValue("@Limit", limit);
+            conn.Open();
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                list.Add(new ReportInfo
+                {
+                    ReportId    = r.GetInt32(0),
+                    ScanId      = r.IsDBNull(1) ? (int?)null : r.GetInt32(1),
+                    UserId      = r.IsDBNull(2) ? (int?)null : r.GetInt32(2),
+                    Title       = r.GetString(3),
+                    ContentPath = r.IsDBNull(4) ? null : r.GetString(4),
+                    Content     = r.IsDBNull(5) ? null : r.GetString(5),
+                    Format      = r.GetString(6),
+                    CreatedAt   = r.GetDateTime(7)
+                });
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Load one report by id without ownership verification.
+        /// Use only for the public ViewerForm. Privileged callers should
+        /// still use GetReportById which checks access.
+        /// </summary>
+        public static ReportInfo? GetReportByIdPublic(int reportId)
+        {
+            using var conn = GetConnection();
+            using var cmd = new SqlCommand(@"
+                SELECT ReportId, ScanId, UserId, Title, ContentPath, Content, Format, CreatedAt
+                FROM dbo.Reports
+                WHERE ReportId = @rid", conn);
+            cmd.Parameters.AddWithValue("@rid", reportId);
+            conn.Open();
+            using var r = cmd.ExecuteReader();
+            if (!r.Read()) return null;
+            return new ReportInfo
+            {
+                ReportId    = r.GetInt32(0),
+                ScanId      = r.IsDBNull(1) ? (int?)null : r.GetInt32(1),
+                UserId      = r.IsDBNull(2) ? (int?)null : r.GetInt32(2),
+                Title       = r.GetString(3),
+                ContentPath = r.IsDBNull(4) ? null : r.GetString(4),
+                Content     = r.IsDBNull(5) ? null : r.GetString(5),
+                Format      = r.GetString(6),
+                CreatedAt   = r.GetDateTime(7)
+            };
+        }
         #endregion
 
         #region Admin Functions

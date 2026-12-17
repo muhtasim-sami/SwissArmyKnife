@@ -108,10 +108,24 @@
       CopyToOutputDirectory="PreserveNewest"
       Link="tools\nmap\%(RecursiveDir)%(Filename)%(Extension)" />
 
-    <None Include="tools\mitmproxy\**\*.*"
-      CopyToOutputDirectory="PreserveNewest"
-      Link="tools\mitmproxy\%(RecursiveDir)%(Filename)%(Extension)" />
-  </ItemGroup>
+    <!-- Flatten bin\* only if the folder is present. -->
+    <None Include="tools\mitmproxy\bin\*.*"
+          Condition="Exists('tools\mitmproxy\bin')"
+          CopyToOutputDirectory="PreserveNewest"
+          Link="tools\mitmproxy\%(Filename)%(Extension)" />
+
+    <!-- _internal\ is always present in the bundle -->
+    <None Include="tools\mitmproxy\_internal\**\*.*"
+          CopyToOutputDirectory="PreserveNewest"
+          Link="tools\mitmproxy\_internal\%(RecursiveDir)%(Filename)%(Extension)" />
+
+    <!-- Any other root-level files (LICENSE, README, etc.) — but not exes -->
+    <None Include="tools\mitmproxy\*.*"
+          Exclude="tools\mitmproxy\**\*.exe;tools\mitmproxy\**\*.dll"
+          Condition="Exists('tools\mitmproxy')"
+          CopyToOutputDirectory="PreserveNewest"
+          Link="tools\mitmproxy\%(Filename)%(Extension)" />
+    </ItemGroup>
 
 </Project>
 

@@ -3,160 +3,127 @@ using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 
+using DatabaseQueries = Database.DatabaseQueries;
+
 namespace SwissArmyKnife
 {
     public partial class ViewerForm : Form
     {
-
         public ViewerForm()
         {
             InitializeComponent();
         }
 
-        /*
-        public ViewerForm(string username, int userId) : this()
-        {
-            currentUsername = username;
-            currentUserId = userId;
-        */
-        private void WireEvents()
-        {
-            
-        }
+        // Kept for compatibility if a role-based caller passes args —
+        // the public viewer ignores them.
+        public ViewerForm(string username, int userId) : this() { }
 
         private void ViewerForm_Load(object sender, EventArgs e)
         {
-            lblWelcome.Text = "Welcome";
-            LoadAssignedReports();
+            lblWelcome.Text = "Available Reports";
+            LoadReports();
         }
 
-        private void LoadAssignedReports()
+        private void LoadReports()
         {
-            lvReports.Items.Clear();
+            try
+            {
+                lvReports.Items.Clear();
 
-            // TODO: Load reports from database assigned to this viewer
-            // For now, adding sample data
+                var reports = DatabaseQueries.GetAllReports();
 
-            ListViewItem item1 = new ListViewItem("Network Scan - Production");
-            item1.SubItems.Add("Network Scanner");
-            item1.SubItems.Add("192.168.1.0/24");
-            item1.SubItems.Add("2026-12-15 14:30:00");
-            item1.SubItems.Add("Completed");
-            item1.Tag = "report_1.txt";
-            lvReports.Items.Add(item1);
+                foreach (var r in reports)
+                {
+                    var item = new ListViewItem(r.Title) { Tag = r };
+                    item.SubItems.Add(r.Format ?? "TXT");
+                    item.SubItems.Add(r.ScanId?.ToString() ?? "—");
+                    item.SubItems.Add(r.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
+                    lvReports.Items.Add(item);
+                }
 
-            ListViewItem item2 = new ListViewItem("Web Audit - Corporate Site");
-            item2.SubItems.Add("Web Auditor");
-            item2.SubItems.Add("https://example.com");
-            item2.SubItems.Add("2026-12-14 10:15:00");
-            item2.SubItems.Add("Completed");
-            item2.Tag = "report_2.txt";
-            lvReports.Items.Add(item2);
+                if (reports.Count == 0)
+                {
+                    var empty = new ListViewItem("No reports available yet")
+                        { ForeColor = Color.FromArgb(140, 140, 150) };
+                    empty.SubItems.Add(""); empty.SubItems.Add(""); empty.SubItems.Add("");
+                    lvReports.Items.Add(empty);
+                }
 
-            ListViewItem item3 = new ListViewItem("TLS Inspection - API Server");
-            item3.SubItems.Add("Web Auditor");
-            item3.SubItems.Add("https://api.example.com");
-            item3.SubItems.Add("2026-12-13 09:45:00");
-            item3.SubItems.Add("Completed");
-            item3.Tag = "report_3.txt";
-            lvReports.Items.Add(item3);
+                lblStatus.Text = $"{reports.Count} report(s)";
+            }
+            catch (Exception ex)
+            {
+                lblStatus.Text = "Load failed: " + ex.Message;
+            }
+
+            btnViewReport.Enabled = false;
+            btnExportTxt.Enabled = false;
         }
 
         private void LvReports_SelectedIndexChanged(object sender, EventArgs e)
         {
-            bool hasSelection = lvReports.SelectedItems.Count > 0;
-            btnViewReport.Enabled = hasSelection;
-            btnExportPDF.Enabled = hasSelection;
+            bool has = lvReports.SelectedItems.Count > 0 &&
+                       lvReports.SelectedItems[0].Tag is DatabaseQueries.ReportInfo;
+            btnViewReport.Enabled = has;
+            btnExportTxt.Enabled = has;
         }
 
-        private void LvReports_DoubleClick(object sender, EventArgs e)
-        {
-            if (lvReports.SelectedItems.Count > 0)
-            {
-                ViewSelectedReport();
-            }
-        }
+        private void LvReports_DoubleClick(object sender, EventArgs e) => ViewSelected();
+        private void BtnViewReport_Click(object sender, EventArgs e) => ViewSelected();
 
-        private void BtnViewReport_Click(object sender, EventArgs e)
-        {
-            ViewSelectedReport();
-        }
-
-        private void ViewSelectedReport()
+        private void ViewSelected()
         {
             if (lvReports.SelectedItems.Count == 0) return;
+            if (lvReports.SelectedItems[0].Tag is not DatabaseQueries.ReportInfo rec) return;
 
-            ListViewItem selected = lvReports.SelectedItems[0];
-            string reportName = selected.Text;
-            string reportPath = selected.Tag?.ToString();
-
-            if (string.IsNullOrEmpty(reportPath))
-            {
-                MessageBox.Show("Report file not found.", "Error",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            // TODO: Load actual report content from file/database
-            string reportContent = $"Report: {reportName}\n";
-            reportContent += $"Generated: {selected.SubItems[3].Text}\n";
-            reportContent += $"Target: {selected.SubItems[2].Text}\n";
-            reportContent += new string('-', 50) + "\n\n";
-            reportContent += "This is a sample report content.\n";
-            reportContent += "Full report data would be loaded from the actual file.\n";
-
-            ReportViewerForm viewer = new ReportViewerForm(reportName, reportContent);
-            viewer.ShowDialog();
+            // userId = 0 → public mode: no ownership check
+            using var f = new ReportViewerForm(rec.ReportId, 0);
+            f.ShowDialog(this);
         }
 
-        private void BtnExportPDF_Click(object sender, EventArgs e)
+        private void BtnExportTxt_Click(object sender, EventArgs e)
         {
             if (lvReports.SelectedItems.Count == 0) return;
+            if (lvReports.SelectedItems[0].Tag is not DatabaseQueries.ReportInfo rec) return;
 
-            ListViewItem selected = lvReports.SelectedItems[0];
-            string reportName = selected.Text;
+            using var dlg = new SaveFileDialog
+            {
+                Title = "Export report as TXT",
+                Filter = "Text files (*.txt)|*.txt",
+                FileName = $"{SanitizeFileName(rec.Title)}_{DateTime.Now:yyyyMMdd_HHmmss}.txt"
+            };
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
-            SaveFileDialog dlg = new SaveFileDialog();
-            dlg.Title = "Export Report as PDF";
-            dlg.Filter = "PDF Files (*.pdf)|*.pdf";
-            dlg.FileName = $"{reportName.Replace(" ", "_")}_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+            string content = rec.Content
+                ?? (!string.IsNullOrEmpty(rec.ContentPath) && File.Exists(rec.ContentPath)
+                    ? File.ReadAllText(rec.ContentPath)
+                    : "(no content available)");
 
-            if (dlg.ShowDialog() != DialogResult.OK) return;
-
-            // TODO: Generate actual PDF
-            // For now, create a text file as placeholder
-            string tempFile = Path.GetTempFileName() + ".txt";
-            File.WriteAllText(tempFile, $"Report: {reportName}\nExported: {DateTime.Now}");
-
-            MessageBox.Show($"Report exported to:\n{dlg.FileName}", "Export Complete",
+            File.WriteAllText(dlg.FileName, content);
+            MessageBox.Show($"Exported to:\n{dlg.FileName}", "Exported",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-            if (File.Exists(tempFile))
-                File.Delete(tempFile);
         }
 
-        private void BtnRefresh_Click(object sender, EventArgs e)
-        {
-            LoadAssignedReports();
-            SetStatus("Reports refreshed");
-        }
-
-        private void SetStatus(string msg)
-        {
-            // Status bar can be added later
-            Console.WriteLine($"[{DateTime.Now}] {msg}");
-        }
+        private void BtnRefresh_Click(object sender, EventArgs e) => LoadReports();
 
         private void BtnClose_Click(object sender, EventArgs e)
         {
-            DialogResult result = MessageBox.Show("Are you sure you want to exit?",
-                "Exit", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (result == DialogResult.Yes)
-            {
-                Close();
-            }
+            var confirm = MessageBox.Show("Exit?", "Confirm",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (confirm == DialogResult.Yes) Close();
+            Hide();
+
+            HomepageForm homepageForm = new HomepageForm();
+            homepageForm.ShowDialog();
+
+            Close();
         }
 
+        private static string SanitizeFileName(string name)
+        {
+            foreach (var c in Path.GetInvalidFileNameChars())
+                name = name.Replace(c, '_');
+            return name.Trim();
+        }
     }
 }
-
