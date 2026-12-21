@@ -228,8 +228,7 @@ The SwissArmyKnife database is implemented in Microsoft SQL Server and is named 
 
 ## Future Enhancements
 
-- [ ] Database backend for persistent storage
-- [ ] Multi-user collaboration and report sharing
+- [ ] Enrich tools Integration 
 - [ ] Scheduled scan automation
 - [ ] Real-time alert notifications
 - [ ] OWASP Top 10 vulnerability matching
