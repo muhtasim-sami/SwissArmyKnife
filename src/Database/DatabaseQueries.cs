@@ -12,7 +12,8 @@ namespace Database
 {
     public static class DatabaseQueries
     {
-        private static string connectionString = "Server=localhost;Database=SwissArmyKnife;Integrated Security=True;TrustServerCertificate=True;";
+        private static string connectionString = ";UID:Login ID=?;PWD:Password=?;Trusted_Connection:Use Integrated Security=?;*APP:AppName=?;*WSID:WorkStation ID=?;";
+          // "Server=localhost;Database=SwissArmyKnife;Integrated Security=True;TrustServerCertificate=True;";
 
         #region Helper Methods
 

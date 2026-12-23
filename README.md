@@ -103,6 +103,25 @@ A comprehensive .NET 8 WinForms application for authorized network and web secur
 
 ### Setup
 
+To configure from powershell / cmd 
+
+```powershell
+sqlcmd -L
+```
+
+```powershell 
+sqllocaldb info 
+```
+
+```powershell 
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E
+```
+
+```powershell 
+sqlcmd -S "(localdb)\MSSQLLocalDB" -E -i "sqlQueries\00_Setup_Database.sql"
+```
+
+
 for setup the database
 ```powershell
 sqlcmd -S localhost -E -No -i "sqlQueries\00_Setup_Database.sql"
