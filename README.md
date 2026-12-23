@@ -112,6 +112,11 @@ sqlcmd -L
 ```powershell 
 sqllocaldb info 
 ```
+if shows - MSSQLLocalDB,
+
+```powershell 
+sqllocaldb start MSSQLLocalDB
+```
 
 ```powershell 
 sqlcmd -S "(localdb)\MSSQLLocalDB" -E
@@ -158,6 +163,11 @@ sqlcmd -S localhost -E -No -d SwissArmyKnife -Q "SELECT RoleId, Name FROM dbo.Ro
 
 # CI / scripted (no prompt)
 .\Reset-Database.ps1 -Force -FullSetup
+```
+
+sometimes it runs in the backgrould, to kill the backgrould process,
+```powershell 
+taskkill /F /IM SwissArmyKnife.exe
 ```
 
 ### Getting Started

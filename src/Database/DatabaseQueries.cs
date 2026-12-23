@@ -12,7 +12,7 @@ namespace Database
 {
     public static class DatabaseQueries
     {
-        private static string connectionString = ";UID:Login ID=?;PWD:Password=?;Trusted_Connection:Use Integrated Security=?;*APP:AppName=?;*WSID:WorkStation ID=?;";
+        private static string connectionString = @"Server=(localdb)\MSSQLLocalDB;Database=master ;Integrated Security=true;Encrypt=true;TrustServerCertificate=true;";
           // "Server=localhost;Database=SwissArmyKnife;Integrated Security=True;TrustServerCertificate=True;";
 
         #region Helper Methods
