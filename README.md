@@ -236,10 +236,18 @@ This toolkit is intended for:
 
 ---
 
+## Database Design
+
+The SwissArmyKnife database is implemented in Microsoft SQL Server and is named `SwissArmyKnife`. It consists of 14 tables that store user accounts, roles, scan executions, scan results, reports, configurations, schedules, and audit records. The ER diagram illustrates the entities, their attributes, primary keys, foreign keys, and the cardinalities between them.
+
+
+![Diagram description](./er-diagram.svg)
+
+---
+
 ## Future Enhancements
 
-- [ ] Database backend for persistent storage
-- [ ] Multi-user collaboration and report sharing
+- [ ] Enrich tools Integration 
 - [ ] Scheduled scan automation
 - [ ] Real-time alert notifications
 - [ ] OWASP Top 10 vulnerability matching
